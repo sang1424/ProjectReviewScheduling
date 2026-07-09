@@ -10,6 +10,7 @@ using ProjectReviewScheduling.Application.Common.Interfaces;
 using ProjectReviewScheduling.Infrastructure;
 using ProjectReviewScheduling.Infrastructure.Data;
 using ProjectReviewScheduling.Infrastructure;
+using ProjectReviewScheduling.API.GrpcClient;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -53,6 +54,13 @@ builder.Services.AddAuthentication(options =>
 });
 
 builder.Services.AddAuthorization();
+
+// gRPC Client
+var grpcAddress = builder.Configuration["GrpcSettings:ReportServiceUrl"] ?? "http://localhost:5200";
+builder.Services.AddGrpcClient<ReviewReportService.ReviewReportServiceClient>(o =>
+{
+    o.Address = new Uri(grpcAddress);
+});
 
 // Swagger with JWT bearer support
 builder.Services.AddEndpointsApiExplorer();

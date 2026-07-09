@@ -2,12 +2,17 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using ProjectReviewScheduling.Application.Common.Interfaces;
 using ProjectReviewScheduling.Domain.Entities;
 using ProjectReviewScheduling.Domain.Interfaces;
+using ProjectReviewScheduling.Infrastructure.BackgroundJobs;
 using ProjectReviewScheduling.Infrastructure.Data;
+using ProjectReviewScheduling.Infrastructure.Email;
+using ProjectReviewScheduling.Infrastructure.Messaging;
 using ProjectReviewScheduling.Infrastructure.Repositories;
 using ProjectReviewScheduling.Infrastructure.Services;
+using StackExchange.Redis;
 
 namespace ProjectReviewScheduling.Infrastructure;
 
@@ -19,14 +24,14 @@ public static class DependencyInjection
             options.UseSqlServer(configuration.GetConnectionString("DefaultConnection")));
 
         services.AddIdentity<ApplicationUser, IdentityRole>(options =>
-            {
-                options.Password.RequireDigit = true;
-                options.Password.RequireLowercase = true;
-                options.Password.RequireUppercase = false;
-                options.Password.RequireNonAlphanumeric = false;
-                options.Password.RequiredLength = 6;
-                options.User.RequireUniqueEmail = true;
-            })
+        {
+            options.Password.RequireDigit = true;
+            options.Password.RequireLowercase = true;
+            options.Password.RequireUppercase = false;
+            options.Password.RequireNonAlphanumeric = false;
+            options.Password.RequiredLength = 6;
+            options.User.RequireUniqueEmail = true;
+        })
             .AddEntityFrameworkStores<ApplicationDbContext>()
             .AddDefaultTokenProviders();
 
@@ -34,6 +39,36 @@ public static class DependencyInjection
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IJwtService, JwtService>();
         services.AddScoped<ISchedulingService, SchedulingService>();
+        services.AddScoped<IEmailService, EmailService>();
+
+        // Redis Message Broker
+        var redisConn = configuration.GetConnectionString("Redis") ?? "localhost:6379";
+
+        var redisOptions = ConfigurationOptions.Parse(redisConn);
+        redisOptions.AbortOnConnectFail = false;   // không crash app n?u Redis ch?a s?n sàng lúc startup
+        redisOptions.ConnectRetry = 5;             // t? retry k?t n?i
+        redisOptions.ConnectTimeout = 5000;
+
+        services.AddSingleton<IConnectionMultiplexer>(sp =>
+        {
+            var loggerFactory = sp.GetRequiredService<ILoggerFactory>();
+            var logger = loggerFactory.CreateLogger("Redis");
+            try
+            {
+                return ConnectionMultiplexer.Connect(redisOptions);
+            }
+            catch (RedisConnectionException ex)
+            {
+                logger.LogWarning(ex, "Could not connect to Redis at startup. Will retry in background.");
+                return ConnectionMultiplexer.Connect(redisOptions);
+            }
+        });
+
+        services.AddScoped<IMessagePublisher, RedisMessagePublisher>();
+        services.AddHostedService<RedisMessageConsumerService>();
+
+        // Background Job
+        services.AddHostedService<ScheduleReminderBackgroundService>();
 
         return services;
     }

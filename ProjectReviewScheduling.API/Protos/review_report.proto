@@ -1,0 +1,29 @@
+syntax = "proto3";
+option csharp_namespace = "ProjectReviewScheduling.API.GrpcClient";
+package reviewreport;
+
+service ReviewReportService {
+  rpc GetRoundReport (GetRoundReportRequest) returns (RoundReportReply);
+  rpc GetLecturerWorkload (GetLecturerWorkloadRequest) returns (LecturerWorkloadReply);
+  rpc GetSchedulingStatus (GetSchedulingStatusRequest) returns (SchedulingStatusReply);
+}
+
+message GetRoundReportRequest { string review_round_id = 1; }
+message RoundReportReply {
+  string review_round_id = 1; string review_round_name = 2;
+  int32 total_groups = 3; int32 total_lecturers = 4; int32 total_slots = 5;
+  int32 scheduled_groups = 6; double scheduling_success_rate = 7; double slot_utilization_rate = 8;
+}
+
+message GetLecturerWorkloadRequest { string review_round_id = 1; }
+message LecturerWorkloadItem {
+  string lecturer_id = 1; string lecturer_name = 2;
+  string department = 3; int32 assigned_reviews = 4;
+}
+message LecturerWorkloadReply { repeated LecturerWorkloadItem items = 1; }
+
+message GetSchedulingStatusRequest { string review_round_id = 1; }
+message SchedulingStatusReply {
+  string status = 1; int32 total_schedules = 2;
+  int32 published_schedules = 3; int32 completed_schedules = 4;
+}

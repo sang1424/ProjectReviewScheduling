@@ -11,13 +11,12 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ProjectReviewScheduling.Inf
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ProjectReviewScheduling.API", "ProjectReviewScheduling.API\ProjectReviewScheduling.API.csproj", "{39ACCD00-EA9A-44F6-B57F-B35F9DC72A29}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ProjectReviewScheduling.GrpcService", "ProjectReviewScheduling.GrpcService\ProjectReviewScheduling.GrpcService.csproj", "{A88751C2-AA34-4F98-8DD8-9760E4E4629F}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
 		Release|Any CPU = Release|Any CPU
-	EndGlobalSection
-	GlobalSection(SolutionProperties) = preSolution
-		HideSolutionNode = FALSE
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
 		{8946895E-CCA3-41C7-B2B6-60D75A4A0811}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
@@ -36,5 +35,15 @@ Global
 		{39ACCD00-EA9A-44F6-B57F-B35F9DC72A29}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{39ACCD00-EA9A-44F6-B57F-B35F9DC72A29}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{39ACCD00-EA9A-44F6-B57F-B35F9DC72A29}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A88751C2-AA34-4F98-8DD8-9760E4E4629F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A88751C2-AA34-4F98-8DD8-9760E4E4629F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A88751C2-AA34-4F98-8DD8-9760E4E4629F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A88751C2-AA34-4F98-8DD8-9760E4E4629F}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {6F27CE9D-56C3-4C83-8CA8-BE1005C3B6FE}
 	EndGlobalSection
 EndGlobal
