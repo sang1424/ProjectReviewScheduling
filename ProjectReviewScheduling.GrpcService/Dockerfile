@@ -15,5 +15,5 @@ RUN dotnet publish "ProjectReviewScheduling.GrpcService.csproj" -c Release -o /a
 
 FROM base AS final
 WORKDIR /app
-COPY --from=publish /app/publish .
+COPY --from=build /app/publish .
 ENTRYPOINT ["dotnet", "ProjectReviewScheduling.GrpcService.dll"]
