@@ -29,9 +29,12 @@ public class NotificationProcessor
                 await HandleReminderAsync(json, ct);
                 break;
 
+            case "schedule:published":
+                await HandlePublishedAsync(json, ct);
+                break;
+
             // Informational events: recorded for the audit trail, no email to send.
             case "schedule:generated":
-            case "schedule:published":
             case "schedule:completed":
                 await LogOnlyAsync(channel, json, ct);
                 break;
@@ -86,6 +89,49 @@ public class NotificationProcessor
         }
     }
 
+    private async Task HandlePublishedAsync(string json, CancellationToken ct)
+    {
+        PublishedPayload? payload;
+        try { payload = JsonSerializer.Deserialize<PublishedPayload>(json, JsonOpts); }
+        catch (Exception ex)
+        {
+            await Record("schedule:published", json, null, null, "Failed", $"Bad payload: {ex.Message}", ct);
+            return;
+        }
+
+        if (payload?.Recipients is null || payload.Recipients.Count == 0)
+        {
+            await Record("schedule:published", json, null, null, "Skipped", "No recipients in payload", ct);
+            return;
+        }
+
+        var roundName = payload.ReviewRoundName;
+        foreach (var r in payload.Recipients)
+        {
+            if (string.IsNullOrWhiteSpace(r.Email))
+            {
+                await Record("schedule:published", json, r.Email, null, "Skipped", "Missing email", ct);
+                continue;
+            }
+
+            var subject = $"[Published] Review schedule for {roundName}";
+            var session = $"<b>{r.Date}</b> in room <b>{r.Room}</b>";
+            var body = r.Role == "Student"
+                ? $"<p>Dear {r.Name},</p><p>The review schedule for <b>{roundName}</b> has been published. Your group <b>{r.GroupName}</b> has a review on {session}.</p>"
+                : $"<p>Dear {r.Name},</p><p>The review schedule for <b>{roundName}</b> has been published. You have a review on {session}.</p>";
+
+            try
+            {
+                await _email.SendAsync(r.Email!, subject, body);
+                await Record("schedule:published", json, r.Email, subject, "Sent", null, ct);
+            }
+            catch (Exception ex)
+            {
+                await Record("schedule:published", json, r.Email, subject, "Failed", ex.Message, ct);
+            }
+        }
+    }
+
     private Task LogOnlyAsync(string channel, string json, CancellationToken ct)
         => Record(channel, json, null, null, "Skipped", "Informational event — no email", ct);
 
@@ -118,6 +164,24 @@ public class NotificationProcessor
         public string? Email { get; set; }
         public string? Name { get; set; }
         public string? Role { get; set; }
+        public string? GroupName { get; set; }
+    }
+
+    private sealed class PublishedPayload
+    {
+        public Guid ReviewRoundId { get; set; }
+        public string ReviewRoundName { get; set; } = string.Empty;
+        public int PublishedSchedules { get; set; }
+        public List<PublishedRecipient> Recipients { get; set; } = new();
+    }
+
+    private sealed class PublishedRecipient
+    {
+        public string? Email { get; set; }
+        public string? Name { get; set; }
+        public string? Role { get; set; }
+        public string Date { get; set; } = string.Empty;
+        public string Room { get; set; } = string.Empty;
         public string? GroupName { get; set; }
     }
 }

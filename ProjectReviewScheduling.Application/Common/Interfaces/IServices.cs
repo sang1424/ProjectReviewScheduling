@@ -16,4 +16,13 @@ public interface IJwtService
 public interface ISchedulingService
 {
     Task<bool> GenerateScheduleAsync(Guid reviewRoundId, CancellationToken ct = default);
+
+    // Recipients to notify when a round's schedule is published (lecturers + group
+    // leaders), each with their own session date/room. Used to enrich the
+    // schedule:published event so NotificationService can email them.
+    Task<IReadOnlyList<ScheduleRecipientDto>> GetPublishRecipientsAsync(
+        Guid reviewRoundId, CancellationToken ct = default);
 }
+
+public record ScheduleRecipientDto(
+    string? Email, string? Name, string Role, string Date, string Room, string? GroupName);

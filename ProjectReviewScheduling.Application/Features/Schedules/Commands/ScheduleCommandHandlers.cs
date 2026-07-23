@@ -52,10 +52,12 @@ public class PublishScheduleCommandHandler : IRequestHandler<PublishScheduleComm
 {
     private readonly IUnitOfWork _uow;
     private readonly IMessagePublisher _publisher;
-    public PublishScheduleCommandHandler(IUnitOfWork uow, IMessagePublisher publisher)
+    private readonly ISchedulingService _schedulingService;
+    public PublishScheduleCommandHandler(IUnitOfWork uow, IMessagePublisher publisher, ISchedulingService schedulingService)
     {
         _uow = uow;
         _publisher = publisher;
+        _schedulingService = schedulingService;
     }
 
     public async Task<ApiResponse<bool>> Handle(PublishScheduleCommand request, CancellationToken ct)
@@ -78,11 +80,14 @@ public class PublishScheduleCommandHandler : IRequestHandler<PublishScheduleComm
 
         await _uow.SaveChangesAsync(ct);
 
+        var recipients = await _schedulingService.GetPublishRecipientsAsync(request.ReviewRoundId, ct);
+
         await _publisher.PublishAsync("schedule:published", new
         {
             ReviewRoundId = request.ReviewRoundId,
             ReviewRoundName = round.Name,
-            PublishedSchedules = schedules.Count
+            PublishedSchedules = schedules.Count,
+            Recipients = recipients
         });
 
         return ApiResponse<bool>.Ok(true, "Schedule published.");
