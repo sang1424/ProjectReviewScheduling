@@ -7,23 +7,25 @@ namespace ProjectReviewScheduling.Infrastructure.BackgroundJobs;
 
 // The reminder job body, extracted from the hosted service so it can be invoked
 // both on the scheduled interval and on demand (POST /api/system/trigger-job).
+//
+// This job is a pure event producer: it detects upcoming published reviews and
+// publishes an enriched schedule:reminder event (with the recipient list). Email
+// delivery is owned by the separate NotificationService, which subscribes to the
+// event — the API no longer sends email itself.
 public class ScheduleReminderJob : IScheduleReminderJob
 {
     private readonly ApplicationDbContext _db;
-    private readonly IEmailService _emailService;
     private readonly IMessagePublisher _publisher;
     private readonly ISystemMonitor _monitor;
     private readonly ILogger<ScheduleReminderJob> _logger;
 
     public ScheduleReminderJob(
         ApplicationDbContext db,
-        IEmailService emailService,
         IMessagePublisher publisher,
         ISystemMonitor monitor,
         ILogger<ScheduleReminderJob> logger)
     {
         _db = db;
-        _emailService = emailService;
         _publisher = publisher;
         _monitor = monitor;
         _logger = logger;
@@ -60,13 +62,17 @@ public class ScheduleReminderJob : IScheduleReminderJob
             var room = schedule.Room?.Name ?? "TBD";
             var dateStr = $"{slot.Date:dd/MM/yyyy} {slot.StartTime:hh\\:mm}–{slot.EndTime:hh\\:mm}";
 
+            // Build the recipient list; NotificationService turns each into an email.
+            var recipients = new List<object>();
+
             foreach (var sl in schedule.Lecturers)
             {
-                var email = sl.Lecturer.User.Email!;
-                var name = sl.Lecturer.User.FullName;
-                await _emailService.SendAsync(email,
-                    $"[Reminder] Review Session on {slot.Date:dd/MM/yyyy}",
-                    $"<p>Dear {name},</p><p>You have a review on <b>{dateStr}</b> in room <b>{room}</b>.</p>");
+                recipients.Add(new
+                {
+                    Email = sl.Lecturer.User.Email,
+                    Name = sl.Lecturer.User.FullName,
+                    Role = "Lecturer"
+                });
                 remindersSent++;
             }
 
@@ -74,9 +80,13 @@ public class ScheduleReminderJob : IScheduleReminderJob
             {
                 var leader = sg.Group.Members.FirstOrDefault(m => m.IsLeader);
                 if (leader is null) continue;
-                await _emailService.SendAsync(leader.Student.User.Email!,
-                    $"[Reminder] Project Review – {sg.Group.Name}",
-                    $"<p>Dear {leader.Student.User.FullName},</p><p>Your group <b>{sg.Group.Name}</b> has a review on <b>{dateStr}</b> in room <b>{room}</b>.</p>");
+                recipients.Add(new
+                {
+                    Email = leader.Student.User.Email,
+                    Name = leader.Student.User.FullName,
+                    Role = "Student",
+                    GroupName = sg.Group.Name
+                });
                 remindersSent++;
             }
 
@@ -85,8 +95,7 @@ public class ScheduleReminderJob : IScheduleReminderJob
                 ScheduleId = schedule.Id,
                 Date = dateStr,
                 Room = room,
-                LecturerCount = schedule.Lecturers.Count,
-                GroupCount = schedule.Groups.Count
+                Recipients = recipients
             });
         }
 
