@@ -10,6 +10,7 @@ using ProjectReviewScheduling.Infrastructure.BackgroundJobs;
 using ProjectReviewScheduling.Infrastructure.Data;
 using ProjectReviewScheduling.Infrastructure.Email;
 using ProjectReviewScheduling.Infrastructure.Messaging;
+using ProjectReviewScheduling.Infrastructure.Monitoring;
 using ProjectReviewScheduling.Infrastructure.Repositories;
 using ProjectReviewScheduling.Infrastructure.Services;
 using StackExchange.Redis;
@@ -45,7 +46,7 @@ public static class DependencyInjection
         var redisConn = configuration.GetConnectionString("Redis") ?? "localhost:6379";
 
         var redisOptions = ConfigurationOptions.Parse(redisConn);
-        redisOptions.AbortOnConnectFail = false;   // không crash app n?u Redis ch?a s?n sàng lúc startup
+        redisOptions.AbortOnConnectFail = false;   // khï¿½ng crash app n?u Redis ch?a s?n sï¿½ng lï¿½c startup
         redisOptions.ConnectRetry = 5;             // t? retry k?t n?i
         redisOptions.ConnectTimeout = 5000;
 
@@ -67,7 +68,11 @@ public static class DependencyInjection
         services.AddScoped<IMessagePublisher, RedisMessagePublisher>();
         services.AddHostedService<RedisMessageConsumerService>();
 
-        // Background Job
+        // System monitoring (in-memory event buffer + last job status), shared singleton
+        services.AddSingleton<ISystemMonitor, InMemorySystemMonitor>();
+
+        // Background Job + on-demand runnable job
+        services.AddScoped<IScheduleReminderJob, ScheduleReminderJob>();
         services.AddHostedService<ScheduleReminderBackgroundService>();
 
         return services;

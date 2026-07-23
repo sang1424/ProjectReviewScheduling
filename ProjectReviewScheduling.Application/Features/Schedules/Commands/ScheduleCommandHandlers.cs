@@ -11,11 +11,13 @@ public class GenerateScheduleCommandHandler : IRequestHandler<GenerateScheduleCo
 {
     private readonly ISchedulingService _schedulingService;
     private readonly IUnitOfWork _uow;
+    private readonly IMessagePublisher _publisher;
 
-    public GenerateScheduleCommandHandler(ISchedulingService schedulingService, IUnitOfWork uow)
+    public GenerateScheduleCommandHandler(ISchedulingService schedulingService, IUnitOfWork uow, IMessagePublisher publisher)
     {
         _schedulingService = schedulingService;
         _uow = uow;
+        _publisher = publisher;
     }
 
     public async Task<ApiResponse<ScheduleSummaryDto>> Handle(GenerateScheduleCommand request, CancellationToken ct)
@@ -32,6 +34,14 @@ public class GenerateScheduleCommandHandler : IRequestHandler<GenerateScheduleCo
         var totalGroups = groupAvail.Select(g => g.GroupId).Distinct().Count();
         var scheduledGroups = schedules.SelectMany(s => s.Groups).Select(g => g.GroupId).Distinct().Count();
 
+        await _publisher.PublishAsync("schedule:generated", new
+        {
+            ReviewRoundId = request.ReviewRoundId,
+            TotalScheduled = schedules.Count,
+            TotalGroups = totalGroups,
+            UnscheduledGroups = totalGroups - scheduledGroups
+        });
+
         return ApiResponse<ScheduleSummaryDto>.Ok(
             new ScheduleSummaryDto(schedules.Count, totalGroups, totalGroups - scheduledGroups),
             "Schedule generated.");
@@ -41,7 +51,12 @@ public class GenerateScheduleCommandHandler : IRequestHandler<GenerateScheduleCo
 public class PublishScheduleCommandHandler : IRequestHandler<PublishScheduleCommand, ApiResponse<bool>>
 {
     private readonly IUnitOfWork _uow;
-    public PublishScheduleCommandHandler(IUnitOfWork uow) => _uow = uow;
+    private readonly IMessagePublisher _publisher;
+    public PublishScheduleCommandHandler(IUnitOfWork uow, IMessagePublisher publisher)
+    {
+        _uow = uow;
+        _publisher = publisher;
+    }
 
     public async Task<ApiResponse<bool>> Handle(PublishScheduleCommand request, CancellationToken ct)
     {
@@ -62,6 +77,14 @@ public class PublishScheduleCommandHandler : IRequestHandler<PublishScheduleComm
         _uow.Repository<ReviewRound>().Update(round);
 
         await _uow.SaveChangesAsync(ct);
+
+        await _publisher.PublishAsync("schedule:published", new
+        {
+            ReviewRoundId = request.ReviewRoundId,
+            ReviewRoundName = round.Name,
+            PublishedSchedules = schedules.Count
+        });
+
         return ApiResponse<bool>.Ok(true, "Schedule published.");
     }
 }
@@ -161,7 +184,12 @@ public class ReassignLecturerCommandHandler : IRequestHandler<ReassignLecturerCo
 public class MarkReviewCompletedCommandHandler : IRequestHandler<MarkReviewCompletedCommand, ApiResponse<bool>>
 {
     private readonly IUnitOfWork _uow;
-    public MarkReviewCompletedCommandHandler(IUnitOfWork uow) => _uow = uow;
+    private readonly IMessagePublisher _publisher;
+    public MarkReviewCompletedCommandHandler(IUnitOfWork uow, IMessagePublisher publisher)
+    {
+        _uow = uow;
+        _publisher = publisher;
+    }
 
     public async Task<ApiResponse<bool>> Handle(MarkReviewCompletedCommand request, CancellationToken ct)
     {
@@ -171,6 +199,11 @@ public class MarkReviewCompletedCommandHandler : IRequestHandler<MarkReviewCompl
         schedule.IsCompleted = true;
         _uow.Repository<ReviewSchedule>().Update(schedule);
         await _uow.SaveChangesAsync(ct);
+
+        await _publisher.PublishAsync("schedule:completed", new
+        {
+            ReviewScheduleId = schedule.Id
+        });
 
         return ApiResponse<bool>.Ok(true, "Review marked as completed.");
     }

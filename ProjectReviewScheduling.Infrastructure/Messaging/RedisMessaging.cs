@@ -36,6 +36,7 @@ namespace ProjectReviewScheduling.Infrastructure.Messaging
     {
         private readonly IConnectionMultiplexer _redis;
         private readonly ILogger<RedisMessageConsumerService> _logger;
+        private readonly ISystemMonitor _monitor;
 
         private static readonly string[] Channels =
         {
@@ -43,10 +44,14 @@ namespace ProjectReviewScheduling.Infrastructure.Messaging
         "schedule:reminder",  "schedule:completed"
     };
 
-        public RedisMessageConsumerService(IConnectionMultiplexer redis, ILogger<RedisMessageConsumerService> logger)
+        public RedisMessageConsumerService(
+            IConnectionMultiplexer redis,
+            ILogger<RedisMessageConsumerService> logger,
+            ISystemMonitor monitor)
         {
             _redis = redis;
             _logger = logger;
+            _monitor = monitor;
         }
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -59,9 +64,11 @@ namespace ProjectReviewScheduling.Infrastructure.Messaging
                 {
                     _logger.LogInformation("[Redis:Consume] Channel={Channel} Message={Message}",
                         ch.ToString(), value.ToString());
+                    _monitor.Record("Redis", ch.ToString(), value.ToString()!);
                     HandleMessage(ch.ToString(), value.ToString()!);
                 });
                 _logger.LogInformation("[Redis:Consumer] Subscribed to {Channel}", channel);
+                _monitor.Record("Redis", channel, "Subscribed to channel.");
             }
 
             await Task.Delay(Timeout.Infinite, stoppingToken);
