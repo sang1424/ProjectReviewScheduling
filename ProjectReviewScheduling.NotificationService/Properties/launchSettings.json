@@ -1,0 +1,12 @@
+{
+  "profiles": {
+    "ProjectReviewScheduling.NotificationService": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      },
+      "applicationUrl": "https://localhost:55695;http://localhost:55696"
+    }
+  }
+}

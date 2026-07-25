@@ -190,4 +190,43 @@ public class SchedulingService : ISchedulingService
 
         return panel;
     }
+
+    public async Task<IReadOnlyList<ScheduleRecipientDto>> GetPublishRecipientsAsync(
+        Guid reviewRoundId, CancellationToken ct = default)
+    {
+        var slotIds = await _context.ReviewSlots
+            .Where(s => s.ReviewRoundId == reviewRoundId)
+            .Select(s => s.Id).ToListAsync(ct);
+
+        var schedules = await _context.ReviewSchedules
+            .Include(s => s.ReviewSlot)
+            .Include(s => s.Room)
+            .Include(s => s.Lecturers).ThenInclude(l => l.Lecturer).ThenInclude(l => l.User)
+            .Include(s => s.Groups).ThenInclude(g => g.Group).ThenInclude(g => g.Members)
+                .ThenInclude(m => m.Student).ThenInclude(s => s.User)
+            .Where(s => s.IsPublished && slotIds.Contains(s.ReviewSlotId))
+            .ToListAsync(ct);
+
+        var recipients = new List<ScheduleRecipientDto>();
+        foreach (var schedule in schedules)
+        {
+            var slot = schedule.ReviewSlot;
+            var room = schedule.Room?.Name ?? "TBD";
+            var dateStr = $"{slot.Date:dd/MM/yyyy} {slot.StartTime:hh\\:mm}–{slot.EndTime:hh\\:mm}";
+
+            foreach (var sl in schedule.Lecturers)
+                recipients.Add(new ScheduleRecipientDto(
+                    sl.Lecturer.User.Email, sl.Lecturer.User.FullName, "Lecturer", dateStr, room, null));
+
+            foreach (var sg in schedule.Groups)
+            {
+                var leader = sg.Group.Members.FirstOrDefault(m => m.IsLeader);
+                if (leader is null) continue;
+                recipients.Add(new ScheduleRecipientDto(
+                    leader.Student.User.Email, leader.Student.User.FullName, "Student", dateStr, room, sg.Group.Name));
+            }
+        }
+
+        return recipients;
+    }
 }
