@@ -4,9 +4,6 @@
 **Version:** 1.0  
 **Date:** July 25, 2026
 
-> 📄 **Narrative system description** (Context Diagram logic, Actors, External Systems, Use Cases — text only):  
-> [`PRS_System_Description.md`](./PRS_System_Description.md)
-
 ---
 
 ## 1.1 System Overview
@@ -225,66 +222,6 @@ graph TB
     LEC --- UC8 & UC9 & UC10 & UC11 & UC12
     STU --- UC13 & UC14
 ```
-
----
-
-## Evidence — UI Screenshots
-
-> **Screenshot guide:** Run the system and visit the URLs below. Save images to `ProjectReviewScheduling.Infrastructure/Docs/images/`.
-
-### Quick Start
-
-```powershell
-# Terminal 1 — Backend (from ProjectReviewScheduling folder)
-cd E:\FPTU\semester8\PRN232\SchedulingProject\ProjectReviewScheduling
-docker compose up -d
-
-# Terminal 2 — Frontend
-cd E:\FPTU\semester8\PRN232\SchedulingProject\ProjectReviewScheduling-FE
-npm install
-npm run dev
-```
-
-Visit: **http://localhost:3000/login**
-
-### Demo Accounts (10 per role)
-
-| Role | Email | Password |
-|---|---|---|
-| Moderator | `moderator@university.edu` (also `moderator02@` … `moderator10@`) | `Moderator@123` |
-| Lecturer | `lecturer1@university.edu` … `lecturer10@university.edu` | `Lecturer@123` |
-| Student | `student01@university.edu` … `student10@university.edu` | `Student@123` |
-
----
-
-### Screenshot 1 — Login Page (3 roles)
-
-**Requirement:** Login page showing the sign-in form and **Demo Accounts** section with 3 roles.
-
-**URL:** `http://localhost:3000/login`
-
-**Content to capture:**
-- FPT University – Academic Portal banner
-- Email / Password / Sign In form
-- "Demo Accounts" divider with Moderator, Lecturer, Student (email + password)
-
-![Login Page — 3 Demo Roles](./images/login-page.png)
-
----
-
-### Screenshot 2 — Dashboard
-
-**Requirement:** Dashboard after login, showing welcome message with role.
-
-**URL:** `http://localhost:3000/dashboard`
-
-**Content to capture:**
-- Welcome: `Welcome back, {FullName} [{Role}]`
-- Stats: Total Rounds, Registration Open, Scheduling, Published, Completed
-- Recent Review Rounds table
-- System Components: REST API, Redis, gRPC, Background Job
-
-![Dashboard — Overview](./images/dashboard.png)
 
 ---
 
