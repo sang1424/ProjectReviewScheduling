@@ -12,108 +12,154 @@ namespace ProjectReviewScheduling.Infrastructure.Data;
 /// </summary>
 public static class DataSeeder
 {
+    private const string DefaultPasswordModerator = "Moderator@123";
+    private const string DefaultPasswordLecturer = "Lecturer@123";
+    private const string DefaultPasswordStudent = "Student@123";
+
     public static async Task SeedAsync(IServiceProvider services)
     {
         var db = services.GetRequiredService<ApplicationDbContext>();
         var userManager = services.GetRequiredService<UserManager<ApplicationUser>>();
         var roleManager = services.GetRequiredService<RoleManager<IdentityRole>>();
 
-        // Ensure roles exist
         foreach (var role in new[] { "Moderator", "Lecturer", "Student" })
             if (!await roleManager.RoleExistsAsync(role))
                 await roleManager.CreateAsync(new IdentityRole(role));
 
-        // Only seed once
+        var lecturerEntities = await SeedUsersAsync(db, userManager);
+
+        // Sample rounds/groups only on a fresh database
         if (await db.ReviewRounds.AnyAsync()) return;
 
-        // ------------------------------------------------------------------ //
-        // 1. USERS
-        // ------------------------------------------------------------------ //
+        await SeedSampleDataAsync(db, lecturerEntities);
+    }
 
-        var moderatorUser = await CreateUser(userManager, new ApplicationUser
+    private static async Task<List<Lecturer>> SeedUsersAsync(
+        ApplicationDbContext db,
+        UserManager<ApplicationUser> userManager)
+    {
+        // --- 10 Moderators ---
+        var moderatorInfos = new[]
         {
-            UserName = "moderator@university.edu",
-            Email = "moderator@university.edu",
-            FullName = "Dr. Nguyen Van An",
-            Role = UserRole.Moderator,
-            EmailConfirmed = true
-        }, "Moderator@123", "Moderator");
-
-        // --- Lecturers ---
-        var lecturerUsers = new[]
-        {
-            ("lecturer1@university.edu", "Tran Thi Bich",    "Software Engineering"),
-            ("lecturer2@university.edu", "Le Van Cuong",     "Computer Science"),
-            ("lecturer3@university.edu", "Pham Minh Duc",    "Information Systems"),
-            ("lecturer4@university.edu", "Hoang Thi Lan",    "Data Science"),
-            ("lecturer5@university.edu", "Nguyen Quoc Hung", "Cybersecurity"),
+            ("moderator@university.edu",  "Dr. Nguyen Van An"),
+            ("moderator02@university.edu", "Dr. Tran Thi Binh"),
+            ("moderator03@university.edu", "Dr. Le Van Cuong"),
+            ("moderator04@university.edu", "Dr. Pham Thi Dung"),
+            ("moderator05@university.edu", "Dr. Hoang Van Em"),
+            ("moderator06@university.edu", "Dr. Vo Thi Phuong"),
+            ("moderator07@university.edu", "Dr. Dang Van Giang"),
+            ("moderator08@university.edu", "Dr. Bui Thi Hoa"),
+            ("moderator09@university.edu", "Dr. Nguyen Van Khoa"),
+            ("moderator10@university.edu", "Dr. Tran Thi Lan"),
         };
 
-        var lecturerEntities = new List<Lecturer>();
-        foreach (var (email, name, dept) in lecturerUsers)
+        foreach (var (email, name) in moderatorInfos)
         {
-            var user = await CreateUser(userManager, new ApplicationUser
+            await CreateUser(userManager, new ApplicationUser
             {
                 UserName = email,
                 Email = email,
                 FullName = name,
+                Role = UserRole.Moderator,
+                EmailConfirmed = true
+            }, DefaultPasswordModerator, "Moderator");
+        }
+
+        // --- 10 Lecturers ---
+        var departments = new[]
+        {
+            "Software Engineering", "Computer Science", "Information Systems",
+            "Data Science", "Cybersecurity", "Artificial Intelligence",
+            "Network Engineering", "Game Development", "Business IT", "Multimedia"
+        };
+
+        var lecturerNames = new[]
+        {
+            "Tran Thi Bich", "Le Van Cuong", "Pham Minh Duc", "Hoang Thi Lan",
+            "Nguyen Quoc Hung", "Vo Thanh Kiet", "Bui Phuong Linh", "Dang Minh Long",
+            "Nguyen Thi My", "Tran Van Phuc"
+        };
+
+        var lecturerEntities = new List<Lecturer>();
+        for (var i = 0; i < 10; i++)
+        {
+            var email = $"lecturer{i + 1}@university.edu";
+            var user = await CreateUser(userManager, new ApplicationUser
+            {
+                UserName = email,
+                Email = email,
+                FullName = lecturerNames[i],
                 Role = UserRole.Lecturer,
                 EmailConfirmed = true
-            }, "Lecturer@123", "Lecturer");
+            }, DefaultPasswordLecturer, "Lecturer");
 
-            var lecturer = new Lecturer { UserId = user.Id, Department = dept };
+            var existing = await db.Lecturers.FirstOrDefaultAsync(l => l.UserId == user.Id);
+            if (existing is not null)
+            {
+                lecturerEntities.Add(existing);
+                continue;
+            }
+
+            var lecturer = new Lecturer { UserId = user.Id, Department = departments[i] };
             db.Lecturers.Add(lecturer);
             lecturerEntities.Add(lecturer);
         }
         await db.SaveChangesAsync();
 
-        // --- Students (10 students → 5 groups of 2) ---
-        var studentInfos = new[]
+        // --- 10 Students ---
+        var studentNames = new[]
         {
-            ("student01@university.edu", "Vo Thanh An",       "SE001"),
-            ("student02@university.edu", "Bui Phuong Anh",    "SE002"),
-            ("student03@university.edu", "Dang Minh Chau",    "SE003"),
-            ("student04@university.edu", "Nguyen Huu Dung",   "SE004"),
-            ("student05@university.edu", "Tran Ngoc Em",      "SE005"),
-            ("student06@university.edu", "Le Thanh Giang",    "SE006"),
-            ("student07@university.edu", "Pham Quoc Huy",     "SE007"),
-            ("student08@university.edu", "Hoang Kim Lien",    "SE008"),
-            ("student09@university.edu", "Vu Thi Mai",        "SE009"),
-            ("student10@university.edu", "Do Xuan Nam",       "SE010"),
+            "Vo Thanh An", "Bui Phuong Anh", "Dang Minh Chau", "Nguyen Huu Dung",
+            "Tran Ngoc Em", "Le Thanh Giang", "Pham Quoc Huy", "Hoang Kim Lien",
+            "Vu Thi Mai", "Do Xuan Nam"
         };
 
         var studentEntities = new List<Student>();
-        foreach (var (email, name, code) in studentInfos)
+        for (var i = 0; i < 10; i++)
         {
+            var email = $"student{i + 1:D2}@university.edu";
             var user = await CreateUser(userManager, new ApplicationUser
             {
                 UserName = email,
                 Email = email,
-                FullName = name,
+                FullName = studentNames[i],
                 Role = UserRole.Student,
                 EmailConfirmed = true
-            }, "Student@123", "Student");
+            }, DefaultPasswordStudent, "Student");
 
-            var student = new Student { UserId = user.Id, StudentCode = code };
+            var existing = await db.Students.FirstOrDefaultAsync(s => s.UserId == user.Id);
+            if (existing is not null)
+            {
+                studentEntities.Add(existing);
+                continue;
+            }
+
+            var student = new Student { UserId = user.Id, StudentCode = $"SE{i + 1:D3}" };
             db.Students.Add(student);
             studentEntities.Add(student);
         }
         await db.SaveChangesAsync();
 
+        return lecturerEntities;
+    }
+
+    private static async Task SeedSampleDataAsync(
+        ApplicationDbContext db,
+        List<Lecturer> lecturerEntities)
+    {
+        var studentEntities = await db.Students.OrderBy(s => s.StudentCode).ToListAsync();
+
         // ------------------------------------------------------------------ //
-        // 2. ROOMS
+        // ROOMS
         // ------------------------------------------------------------------ //
-        var rooms = new[]
-        {
+        db.Rooms.AddRange(
             new Room { Name = "A101", Capacity = 30 },
             new Room { Name = "A102", Capacity = 30 },
-            new Room { Name = "B201", Capacity = 20 },
-        };
-        db.Rooms.AddRange(rooms);
+            new Room { Name = "B201", Capacity = 20 });
         await db.SaveChangesAsync();
 
         // ------------------------------------------------------------------ //
-        // 3. PROJECT GROUPS (5 groups)
+        // PROJECT GROUPS (5 groups, 2 students each)
         // ------------------------------------------------------------------ //
         var groupInfos = new[]
         {
@@ -125,9 +171,8 @@ public static class DataSeeder
         };
 
         var groups = new List<ProjectGroup>();
-        for (int i = 0; i < groupInfos.Length; i++)
+        foreach (var (gName, title) in groupInfos)
         {
-            var (gName, title) = groupInfos[i];
             var g = new ProjectGroup
             {
                 Name = gName,
@@ -139,8 +184,7 @@ public static class DataSeeder
         }
         await db.SaveChangesAsync();
 
-        // Add 2 members per group; first member is leader
-        for (int i = 0; i < groups.Count; i++)
+        for (var i = 0; i < groups.Count; i++)
         {
             db.GroupMembers.Add(new GroupMember
             {
@@ -157,9 +201,8 @@ public static class DataSeeder
         }
         await db.SaveChangesAsync();
 
-        // Supervisor assignments (lecturer[i] supervises group[i], no supervisor conflict on others)
-        // SC-01: lecturer 0 → group 0, lecturer 1 → group 1, etc.
-        for (int i = 0; i < groups.Count; i++)
+        // SC-01: lecturer[i] supervises group[i]
+        for (var i = 0; i < groups.Count; i++)
         {
             db.GroupSupervisors.Add(new GroupSupervisor
             {
@@ -170,7 +213,7 @@ public static class DataSeeder
         await db.SaveChangesAsync();
 
         // ------------------------------------------------------------------ //
-        // 4. REVIEW ROUND 1
+        // REVIEW ROUND 1
         // ------------------------------------------------------------------ //
         var round1 = new ReviewRound
         {
@@ -185,18 +228,17 @@ public static class DataSeeder
         db.ReviewRounds.Add(round1);
         await db.SaveChangesAsync();
 
-        // --- Slots: 3 slots on different mornings ---
         var baseDate = DateTime.UtcNow.Date.AddDays(3);
         var slots = new[]
         {
-            new ReviewSlot { ReviewRoundId = round1.Id, Date = baseDate,        StartTime = new TimeSpan(8, 0, 0),  EndTime = new TimeSpan(10, 0, 0) },
-            new ReviewSlot { ReviewRoundId = round1.Id, Date = baseDate,        StartTime = new TimeSpan(10, 0, 0), EndTime = new TimeSpan(12, 0, 0) },
+            new ReviewSlot { ReviewRoundId = round1.Id, Date = baseDate, StartTime = new TimeSpan(8, 0, 0), EndTime = new TimeSpan(10, 0, 0) },
+            new ReviewSlot { ReviewRoundId = round1.Id, Date = baseDate, StartTime = new TimeSpan(10, 0, 0), EndTime = new TimeSpan(12, 0, 0) },
             new ReviewSlot { ReviewRoundId = round1.Id, Date = baseDate.AddDays(1), StartTime = new TimeSpan(8, 0, 0), EndTime = new TimeSpan(10, 0, 0) },
         };
         db.ReviewSlots.AddRange(slots);
         await db.SaveChangesAsync();
 
-        // --- Lecturer Invitations (all 5 lecturers invited + accepted) ---
+        // All 10 lecturers invited + accepted
         foreach (var lect in lecturerEntities)
         {
             db.LecturerInvitations.Add(new LecturerInvitation
@@ -209,15 +251,19 @@ public static class DataSeeder
         }
         await db.SaveChangesAsync();
 
-        // --- Lecturer Availability ---
-        // lect[0..3] available slot 0+1, lect[4] available slot 1+2
+        // Lecturer availability — spread across 10 lecturers / 3 slots
         var lectAvailability = new (int lIdx, int sIdx)[]
         {
-            (0,0),(0,1),
-            (1,0),(1,1),
-            (2,0),(2,1),
-            (3,1),(3,2),
-            (4,1),(4,2),
+            (0, 0), (0, 1),
+            (1, 0), (1, 1),
+            (2, 0), (2, 1),
+            (3, 1), (3, 2),
+            (4, 1), (4, 2),
+            (5, 0), (5, 2),
+            (6, 0), (6, 1),
+            (7, 1), (7, 2),
+            (8, 0), (8, 2),
+            (9, 1), (9, 2),
         };
         foreach (var (li, si) in lectAvailability)
         {
@@ -229,8 +275,6 @@ public static class DataSeeder
         }
         await db.SaveChangesAsync();
 
-        // --- Group Availability ---
-        // All 5 groups available for slot 0 and slot 1
         foreach (var g in groups)
         {
             db.GroupAvailabilities.Add(new GroupAvailability { GroupId = g.Id, ReviewSlotId = slots[0].Id });
@@ -238,30 +282,29 @@ public static class DataSeeder
         }
         await db.SaveChangesAsync();
 
-        // --- Lecturer Compatibility Scores (SO-01) ---
-        var compatPairs = new (int a, int b, int score)[]
+        // Compatibility scores for all lecturer pairs (SO-01)
+        for (var a = 0; a < lecturerEntities.Count; a++)
         {
-            (0,1,10), (0,2,8), (0,3,6), (0,4,5),
-            (1,2,9),  (1,3,7), (1,4,6),
-            (2,3,8),  (2,4,7),
-            (3,4,9),
-        };
-        foreach (var (a, b, score) in compatPairs)
-        {
-            db.LecturerPreferences.Add(new LecturerPreference
+            for (var b = a + 1; b < lecturerEntities.Count; b++)
             {
-                ReviewRoundId = round1.Id,
-                LecturerAId = lecturerEntities[a].Id,
-                LecturerBId = lecturerEntities[b].Id,
-                CompatibilityScore = score
-            });
+                var score = 10 - (b - a) / 2;
+                if (score < 5) score = 5;
+
+                db.LecturerPreferences.Add(new LecturerPreference
+                {
+                    ReviewRoundId = round1.Id,
+                    LecturerAId = lecturerEntities[a].Id,
+                    LecturerBId = lecturerEntities[b].Id,
+                    CompatibilityScore = score
+                });
+            }
         }
         await db.SaveChangesAsync();
 
         // ------------------------------------------------------------------ //
-        // 5. REVIEW ROUND 2 (Draft — chưa mở đăng ký)
+        // REVIEW ROUND 2 (Draft)
         // ------------------------------------------------------------------ //
-        var round2 = new ReviewRound
+        db.ReviewRounds.Add(new ReviewRound
         {
             Name = "Review Round 2",
             Semester = "HK1_2025",
@@ -270,14 +313,10 @@ public static class DataSeeder
             Status = ReviewRoundStatus.Draft,
             MaxGroupsPerSlot = 3,
             RequiredLecturersPerSlot = 3
-        };
-        db.ReviewRounds.Add(round2);
+        });
         await db.SaveChangesAsync();
     }
 
-    // ------------------------------------------------------------------ //
-    // Helper
-    // ------------------------------------------------------------------ //
     private static async Task<ApplicationUser> CreateUser(
         UserManager<ApplicationUser> userManager,
         ApplicationUser user,
