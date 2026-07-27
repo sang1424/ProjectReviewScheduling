@@ -6,9 +6,10 @@ using StackExchange.Redis;
 
 namespace ProjectReviewScheduling.API.Controllers;
 
-// Monitoring & ops endpoints for the /monitoring page. The browser cannot
-// subscribe to Redis directly, so the API exposes the captured event buffer,
-// the background-job status, and a manual job trigger over HTTP (polled by FE).
+// Monitoring and operations endpoints for the /monitoring page.
+// The browser cannot subscribe to Redis directly, so the API exposes the
+// captured event buffer, the background-job status, and a manual job trigger
+// over HTTP for the frontend to poll.
 [ApiController]
 [Route("api/system")]
 [Authorize]
@@ -23,30 +24,41 @@ public class SystemController : ControllerBase
         _redis = redis;
     }
 
-    // Recent Redis events + background-job log lines, newest first.
+    // Recent Redis events and background-job log lines, newest first.
     [HttpGet("events")]
     public IActionResult GetEvents([FromQuery] int count = 100)
-        => Ok(ApiResponse<IReadOnlyList<SystemEvent>>.Ok(_monitor.RecentEvents(count)));
+    {
+        var events = _monitor.RecentEvents(count);
+        var response = ApiResponse<IReadOnlyList<SystemEvent>>.Ok(events);
 
-    // Redis connection state + last background-job run summary.
+        return Ok(response);
+    }
+
+    // Redis connection state and the latest background-job run summary.
     [HttpGet("status")]
     public IActionResult GetStatus()
     {
+        var recentEvents = _monitor.RecentEvents(int.MaxValue);
         var status = new
         {
             RedisConnected = _redis.IsConnected,
             LastJobRun = _monitor.LastJobRun,
-            EventCount = _monitor.RecentEvents(int.MaxValue).Count
+            EventCount = recentEvents.Count
         };
-        return Ok(ApiResponse<object>.Ok(status));
+
+        var response = ApiResponse<object>.Ok(status);
+
+        return Ok(response);
     }
 
-    // Manually run the reminder background job now (instead of waiting 1 hour).
+    // Manually run the reminder background job immediately instead of waiting.
     [HttpPost("trigger-job")]
     [Authorize(Roles = "Moderator")]
     public async Task<IActionResult> TriggerJob([FromServices] IScheduleReminderJob job, CancellationToken ct)
     {
         var result = await job.RunAsync("manual", ct);
-        return Ok(ApiResponse<JobRunResult>.Ok(result, "Background job executed."));
+        var response = ApiResponse<JobRunResult>.Ok(result, "Background job executed.");
+
+        return Ok(response);
     }
 }

@@ -13,7 +13,11 @@ namespace ProjectReviewScheduling.API.Controllers;
 public class ReviewRoundsController : ControllerBase
 {
     private readonly IMediator _mediator;
-    public ReviewRoundsController(IMediator mediator) => _mediator = mediator;
+
+    public ReviewRoundsController(IMediator mediator)
+    {
+        _mediator = mediator;
+    }
 
     [HttpGet]
     public async Task<IActionResult> GetAll()
@@ -25,30 +29,51 @@ public class ReviewRoundsController : ControllerBase
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetById(Guid id)
     {
-        var result = await _mediator.Send(new GetReviewRoundByIdQuery(id));
-        return result.Success ? Ok(result) : NotFound(result);
+        var query = new GetReviewRoundByIdQuery(Id: id);
+        var result = await _mediator.Send(query);
+
+        if (result.Success)
+        {
+            return Ok(result);
+        }
+
+        return NotFound(result);
     }
 
     [HttpPost]
     [Authorize(Roles = "Moderator")]
-    public async Task<IActionResult> Create(CreateReviewRoundCommand command)
+    public async Task<IActionResult> Create([FromBody] CreateReviewRoundCommand command)
     {
         var result = await _mediator.Send(command);
-        return result.Success ? Ok(result) : BadRequest(result);
+
+        if (result.Success)
+        {
+            return Ok(result);
+        }
+
+        return BadRequest(result);
     }
 
     [HttpPut("{id:guid}/status")]
     [Authorize(Roles = "Moderator")]
     public async Task<IActionResult> UpdateStatus(Guid id, [FromBody] ReviewRoundStatus status)
     {
-        var result = await _mediator.Send(new UpdateReviewRoundStatusCommand(id, status));
-        return result.Success ? Ok(result) : BadRequest(result);
+        var command = new UpdateReviewRoundStatusCommand(RoundId: id, Status: status);
+        var result = await _mediator.Send(command);
+
+        if (result.Success)
+        {
+            return Ok(result);
+        }
+
+        return BadRequest(result);
     }
 
     [HttpGet("{id:guid}/slots")]
     public async Task<IActionResult> GetSlots(Guid id)
     {
-        var result = await _mediator.Send(new GetSlotsByRoundQuery(id));
+        var query = new GetSlotsByRoundQuery(RoundId: id);
+        var result = await _mediator.Send(query);
         return Ok(result);
     }
 
@@ -56,9 +81,24 @@ public class ReviewRoundsController : ControllerBase
     [Authorize(Roles = "Moderator")]
     public async Task<IActionResult> CreateSlot(Guid id, [FromBody] CreateSlotRequest request)
     {
-        var result = await _mediator.Send(new CreateReviewSlotCommand(id, request.Date, request.StartTime, request.EndTime));
-        return result.Success ? Ok(result) : BadRequest(result);
+        var command = new CreateReviewSlotCommand(
+            ReviewRoundId: id,
+            Date: request.Date,
+            StartTime: request.StartTime,
+            EndTime: request.EndTime);
+
+        var result = await _mediator.Send(command);
+
+        if (result.Success)
+        {
+            return Ok(result);
+        }
+
+        return BadRequest(result);
     }
 }
 
-public record CreateSlotRequest(DateTime Date, TimeSpan StartTime, TimeSpan EndTime);
+public record CreateSlotRequest(
+    DateTime Date,
+    TimeSpan StartTime,
+    TimeSpan EndTime);
